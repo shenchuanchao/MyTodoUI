@@ -1,0 +1,89 @@
+﻿@page "/todo"
+@rendermode InteractiveServer
+@using MyTodoUI.Models
+@inject HttpClient Http 
+
+<h1>待办事项列表</h1>
+
+@if (todos == null)
+{
+    <p><em>正在加载数据...</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>标题</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in todos)
+            {
+                <tr>
+                    <td>@item.Id</td>
+                    <td>@item.Title</td>
+                    <td>@(item.IsDone ? "已完成" : "进行中")</td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteTodo(item.Id)">删除</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+<hr />
+
+<h3>添加新任务</h3>
+<EditForm Model="@newTodo" OnValidSubmit="@AddTodo">
+    <div class="form-group">
+        <InputText @bind-Value="newTodo.Title" class="form-control" placeholder="输入任务内容" />
+    </div>
+    <button type="submit" class="btn btn-success mt-2">提交</button>
+</EditForm>
+
+@code {
+    private List<TodoItemDto>? todos;
+
+    // 组件初始化时触发，适合加载数据
+    protected override async Task OnInitializedAsync()
+    {
+        try 
+        {
+            // 调用 GET /todos 接口
+            todos = await Http.GetFromJsonAsync<List<TodoItemDto>>("todos");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"获取数据失败: {ex.Message}");
+        }
+    }
+
+    private async Task DeleteTodo(int id)
+    {
+        // 调用 DELETE /todos/{id} 接口
+        await Http.DeleteAsync($"todos/{id}");
+
+        // 刷新列表
+        todos = await Http.GetFromJsonAsync<List<TodoItemDto>>("todos");
+    }
+
+    private TodoItemDto newTodo = new TodoItemDto() { };
+
+    private async Task AddTodo()
+    {
+        // 调用 POST /todos 接口
+        var response = await Http.PostAsJsonAsync("todos", newTodo);
+
+        if (response.IsSuccessStatusCode)
+        {
+            newTodo = new TodoItemDto(); // 清空输入框
+            todos = await Http.GetFromJsonAsync<List<TodoItemDto>>("todos"); // 刷新列表
+        }
+    }
+
+
+}
